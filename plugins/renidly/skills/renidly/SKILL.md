@@ -1,6 +1,6 @@
 ---
 name: renidly
-description: Use when building against, integrating, debugging, or answering questions about the Renidly B2B professional-data APIs (Data API, Live API, Email API, Phone API) — authentication, endpoints, parameters, response shapes, pagination, credits, batch jobs, identifiers, or choosing which endpoint to call. Also use to answer "what's my balance / credits / tier / rate limit" or to read the Renidly tier ladder. When writing code or building an integration in ANY language, use this skill to choose and drive the official Renidly SDK (Python or Node) — see `sdks.md`.
+description: Use when building against, integrating, debugging, or answering questions about the Renidly B2B professional-data APIs (Data API incl. Workforce, Live API, Email API, Phone API) — authentication, endpoints, parameters, response shapes, pagination, credits, batch jobs, identifiers, or choosing which endpoint to call. Also use to answer "what's my balance / credits / tier / rate limit" or to read the Renidly tier ladder. When writing code or building an integration in ANY language, use this skill to choose and drive the official Renidly SDK (Python or Node) — see `sdks.md`.
 ---
 
 # Renidly API
@@ -13,7 +13,7 @@ Renidly exposes **four complementary data products** (plus Account & Credits). T
 
 | Product | Base path | Use it for |
 |---------|-----------|-----------|
-| **Data API** | `https://renidly.com/api/data/v1` | Query a clean, deduplicated dataset of professional records by stable IDs or rich filters. Fast, consistent, queryable at scale. Includes async batch enrichment. See `data-api.md`. |
+| **Data API** | `https://renidly.com/api/data/v1` | Query a clean, deduplicated dataset of professional records by stable IDs or rich filters. Fast, consistent, queryable at scale. Includes async batch enrichment and Workforce (monthly headcount, hiring, attrition, talent flows, market indexes). See `data-api.md`. |
 | **Live API** | `https://renidly.com/api/v2` | Resolve a single subject (person, organization, opportunity, activity) or run a discovery search on demand, returning the freshest available snapshot. See `live-api.md`. |
 | **Email API** | `https://renidly.com/api/emails/v1` | Verify deliverability, find work emails, reverse-resolve the person/company behind an email, and pull known contacts for a domain. Includes async batch jobs. See `email-api.md`. |
 | **Phone API** | `https://renidly.com/api/phones/v1` | Get a professional's phone numbers from their profile URL, and resolve the people behind a phone number. See `phone-api.md`. |
@@ -88,17 +88,18 @@ Error:
 | `422` | Semantically unsupported input (Email API reverse only) | No |
 | `429` | Per-minute rate limit for your tier exceeded | No |
 | `500` | Unexpected server error (`1000`/`1001`) | No |
+| `504` | Timed out on our side | No |
 | `503` | Temporarily unavailable — retry shortly (`1072`) | No |
 
 Key behaviors:
-- **You pay when a real lookup runs — including one that finds nothing.** Never billed: validation failures, auth failures, rate-limit rejections, transient/unavailable errors, and cache hits.
-- **Not-found is billed.** Data API single lookups return `200` + `success:false` + a not-found `error_code`; Live API lookups return `success:false` with a not-found message — both **are billed** (a real lookup ran). Exceptions: Live bulk enrich refunds when nothing is delivered; Email reverse charges 3 credits when it searched and found nothing; Phone misses cost 1 credit or nothing (see `phone-api.md`).
+- **You pay when a lookup runs — including one that finds nothing.** Free: invalid requests (validation, auth), insufficient credits, rate-limit rejections, failures on our side (server errors, timeouts, temporarily unavailable), and cached repeats.
+- **Not-found is billed, and it is HTTP `200`, not `404`.** Data API: `200` + `success:false` + `error_code` `1010` person / `1020` organization / `1030` skill / `1040` institution / `1022` no workforce data, billed at the route cost; batch-enrich items not found are billed too. Live API: `200` + `success:false`, billed; other Live errors that persist after server-side retries are refunded. Email find (3) and find-by-URL (5): billed whether or not an email is found. Outcome-priced exceptions: Live bulk enrich refunds when nothing is delivered; Email reverse costs 5 when a person or company is found, 3 when it searched and found nothing; Email prospects bill per email returned (1 each, 2 each verified); Phone find costs 1 when there is no number; Phone reverse is free for an unknown number and costs 1 when the number matched but no people were returned (see `phone-api.md`).
 - **Transient errors are retried server-side and never charged.** Do add client-side retry with backoff on `429`/`503`.
 
 ## Credits & rate limits
 
-- Costs are **per endpoint** and per successful call; simple reference lookups are cheap, richer resolutions cost more. **Exact per-route costs: `GET https://renidly.com/api/panel/credits/routes/costs/` (public, no key).** It lists only routes whose cost ≠ 1 — **any route not listed costs 1 credit**, and `credits_cost: 0` means free. (Batch/per-item endpoints show 0 base and bill per resolved item.) See `account-api.md`.
-- **Cache is transparent and free.** Identical repeat requests (same inputs) are served from a short-lived cache at no cost and near-zero latency; a miss runs the real resolution and is billed. Only `success:true` responses are cached — a not-found returned as `success:false` is billed again on every repeat (Phone API `found:false` is `success:true`, so it is cached). Never cached: batch job tracking. You do not choose cached vs live — it's automatic per call.
+- Costs are **per endpoint**, charged on every call that runs a lookup (found or not); simple reference lookups are cheap, richer resolutions cost more. **Exact per-route costs: `GET https://renidly.com/api/panel/credits/routes/costs/` (public, no key).** It lists only routes whose cost ≠ 1 — **any route not listed costs 1 credit**, and `credits_cost: 0` means free. (Batch/per-item endpoints show 0 base and bill per resolved item.) See `account-api.md`.
+- **Cache is transparent and free.** Identical repeat requests (same inputs) within 20 minutes are served from cache at no cost and near-zero latency; a miss runs the real resolution and is billed. Only `success:true` responses are cached — a not-found returned as `success:false` is billed again on every repeat (Phone API `found:false` is `success:true`, so it is cached). Never cached: batch job tracking. You do not choose cached vs live — it's automatic per call.
 - **Rate limits are per-minute and tier-based.** Exceeding them returns `429` with your tier/limit in `errors`. Upgrade tier to raise the ceiling.
 
 ### Reading balance, tier & rate limit (Account & Credits)
@@ -137,7 +138,7 @@ Prefer these over public handles/slugs (which can change). Institutions are addi
 
 Three models appear across the platform — always read the specific endpoint:
 
-- **Page-based** (`page`, `limit`) — Data API institutions/skills search, alumni, job changes; response carries `pagination.has_more`.
+- **Page-based** (`page`, `limit`) — Data API institutions/skills search, alumni, job changes, workforce companies; response carries `pagination.has_more`.
 - **Cursor / keyset** (opaque `cursor` → `next_cursor`) — Data API people/company search & employees (`pagination.next_cursor`); Email prospects; Live activity feeds. (Batch tracking uses a numeric `after` offset.) Omit the cursor for the first page; pass `next_cursor` back for the next; empty/absent means the end.
 - **Offset-based** (`start`, `count`) — most Live API list/search endpoints. `start` is a zero-based offset; some endpoints constrain it (e.g. Live activity reactions require `start` to be a multiple of 10).
 
@@ -156,6 +157,7 @@ Prefer batch over single calls whenever the work is a list (CRM/database hydrati
 ## Which endpoint? (quick decision guide)
 
 - **I have a stable ID or want consistent, queryable records at scale** → Data API (`data-api.md`).
+- **I want headcount, hiring, attrition, layoffs, or where a company's people go / come from — or a country/industry benchmark or leaderboard** → Workforce on the Data API (`data-api.md` → Workforce).
 - **I need the freshest snapshot of one subject, its recent activity, related signals, or a discovery search** → Live API (`live-api.md`).
 - **I have an email / a name+domain / a profile URL and care about deliverability or the person behind an address** → Email API (`email-api.md`).
 - **I have a profile URL and want phone numbers, or a phone number and want the person** → Phone API (`phone-api.md`).

@@ -114,6 +114,26 @@ Namespaces: `renidly.data`, `renidly.live`, `renidly.emails`, `renidly.phones` (
 | Skill search | `data.skills.search(name, page=…, limit=…)` | `data.skills.search(name, { page, limit })` |
 | Job changes search | `data.job_changes.search(**filters)` | `data.jobChanges.search({ …filters })` |
 
+### `data.workforce` — headcount, hiring, attrition, talent flows (SDK ≥ 0.6.0)
+| Method | Python | Node |
+|---|---|---|
+| Org metrics | `data.workforce.metrics(id=None, *, slug=None)` | `data.workforce.metrics({ id, slug })` |
+| Monthly headcount | `data.workforce.headcount(id=None, *, slug=None, by=…, keys=…, from_=…, to=…)` | `data.workforce.headcount({ id, slug, by, keys, from, to })` |
+| Talent flows | `data.workforce.talent_flows(id=None, *, slug=None, direction=…, from_year=…, to_year=…, department=…, seniority=…, limit=…)` | `data.workforce.talentFlows({ id, slug, direction, from_year, to_year, department, seniority, limit })` |
+| Market indexes | `data.workforce.indexes(country=…, industry=…, list=…, by=…, keys=…, from_=…, to=…)` | `data.workforce.indexes({ country, industry, list, by, keys, from, to })` |
+| Leaderboards | `data.workforce.rankings(board, *, country=…, limit=…)` | `data.workforce.rankings(board, { country, limit })` |
+| Covered organizations (page-paginated) | `data.workforce.companies(min_staff=…, page=…, limit=…)` | `data.workforce.companies({ min_staff, page, limit })` |
+
+`from` is a Python keyword, so Python takes `from_` and sends it as `from`. These return `None`/`null` on `1022` (no workforce data) or `1020` (unknown slug) — still billed. `companies` walks pages with `.auto_paging_iter()` (Python) / `for await` (Node). The async Python client has the same methods.
+
+```python
+h = renidly.data.workforce.headcount(slug="stripe", by="department", from_="2024-01")
+for g in h.groups: print(g.key, g.months[-1].headcount)
+```
+```ts
+const h = await renidly.data.workforce.headcount({ slug: "stripe", by: "department", from: "2024-01" });
+```
+
 ### `live` — freshest snapshot on demand
 | Method | Python | Node |
 |---|---|---|
@@ -261,7 +281,7 @@ try {
 }
 ```
 
-**Not-found single lookups:** `retrieve(...)` returns `None`/`null` by default (not an error). Set `raise_on_not_found`/`throwOnNotFound` to raise instead.
+**Not-found single lookups:** `retrieve(...)` returns `None`/`null` by default (not an error) — the lookup is still billed. Set `raise_on_not_found`/`throwOnNotFound` to raise instead.
 
 ## Response objects & credit metadata
 
