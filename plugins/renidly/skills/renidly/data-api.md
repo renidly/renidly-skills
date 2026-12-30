@@ -37,8 +37,8 @@ The Data API serves a clean, deduplicated dataset of B2B professional records �
 
 ### GET /people/profile
 One complete professional record.
-- **Params (one required):** `id` (opaque `prsn_…`, preferred/stable) **or** `handle` (public profile handle; may change).
-- **Returns:** full record — identifiers, name fields, headline, summary, current & historical positions (with organization id/name/slug/url), education, skills, certifications, languages, projects, publications, geo, follower & connection counts, flags (`is_creator`, `is_premium`, `is_open_to_work`, `is_hiring`, `is_influencer`), volunteering. Positions are under `full_positions`.
+- **Params (one required):** `id` (opaque `prsn_…`, preferred/stable) **or** `handle` (profile handle; may change).
+- **Returns:** full record — identifiers, name fields, headline, summary, current & historical positions (with organization id/name/slug/url), education, skills, certifications, languages, projects, publications, geo, audience size, flags (`is_creator`, `is_premium`, `is_open_to_work`, `is_hiring`, `is_influencer`), volunteering. Positions are under `full_positions`.
 - **Not found:** `200`, `success:false`, `error_code` `1010` (billed).
 
 ### GET /people/search
@@ -64,8 +64,8 @@ Async bulk enrichment of up to 1000 people. See `SKILL.md` → “Batch / async 
 
 ### GET /companies/company
 One organization record.
-- **Params (one required):** `id` (opaque `org_…`, preferred) **or** `slug` (public slug; may change).
-- **Returns:** firmographics — name, slug, url, logo, description/tagline, industry, employee count & range, HQ + locations, founded date, specialties, follower count, Crunchbase URL when available.
+- **Params (one required):** `id` (opaque `org_…`, preferred) **or** `slug` (slug; may change).
+- **Returns:** firmographics — name, slug, url, logo, description/tagline, industry, employee count & range, HQ + locations, founded date, specialties, audience size, Crunchbase URL when available.
 - **Not found:** `200`, `success:false`, `error_code` `1020` (billed).
 
 ### GET /companies/search
@@ -74,7 +74,7 @@ Filter organizations; cursor-paginated.
 
 ### GET /companies/employees
 People who work or worked at an organization; cursor-paginated. Filters combine with AND.
-- **Params:** `slug` (required — the organization's public slug). `current_only` (bool). `title` (partial-match job-title filter, min 3 chars — e.g. `software engineer`; combine with `current_only=true` to target a current role). `geo_country_code`, `geo_city` (min 3). `start_year` (1900–current) + optional `start_month` (1–12) to match people who started in that period. `sort` (`newest` | `oldest` | `recently_left` — use `recently_left` with `current_only=false`). `cursor`, `limit` (1–50, default 20).
+- **Params:** `slug` (required — the organization's slug). `current_only` (bool). `title` (partial-match job-title filter, min 3 chars — e.g. `software engineer`; combine with `current_only=true` to target a current role). `geo_country_code`, `geo_city` (min 3). `start_year` (1900–current) + optional `start_month` (1–12) to match people who started in that period. `sort` (`newest` | `oldest` | `recently_left` — use `recently_left` with `current_only=false`). `cursor`, `limit` (1–50, default 20).
 
 ### POST /companies/batch/enrich  ·  GET /companies/batch/enrich
 Async bulk enrichment of up to 1000 organizations. Same shape as people batch (`ids` take `org_…`, `handles` take slugs); Track returns results under `companies`, keyed to your inputs, plus a `not_found` list.
@@ -123,7 +123,7 @@ Recent professional job-change events — people who joined, left, or changed ti
 Monthly headcount, hiring and departures, growth, attrition and layoff signals, talent movement between organizations, and market-wide indexes by country and industry. Refreshed monthly.
 
 - **Coverage:** organization endpoints cover organizations with at least 10 current employees in our data; for others they return `200`, `success:false`, `error_code` `1022` (billed — a lookup ran). Indexes include organizations of every size. An unknown `slug` → `200`, `success:false`, `1020`.
-- **Preliminary months:** job changes are reported late, so the four most recent months carry `preliminary: true` and fill in over the following months (departures most of all). The current month is partial.
+- **Preliminary months:** job changes take a while to show up, so the four most recent months carry `preliminary: true` and fill in over the following months (departures most of all). The current month is partial.
 - **Cost:** 1 credit per call (not in the cost list, so the default applies), billed even on `1022`.
 - **Org lookup:** `id` (`org_…`, preferred — never changes) **or** `slug` — one required.
 - **Shared series params** (headcount + indexes): `by` (`total` default | `department` | `seniority` | `country`); `keys` (comma-sep departments, levels or countries, only with a non-`total` `by`; ≤50 countries; omit for all); `from` (`YYYY-MM`, 2010 or later; default 23 months before `to`, i.e. 24 months); `to` (`YYYY-MM`; default current month).
@@ -133,7 +133,7 @@ Monthly headcount, hiring and departures, growth, attrition and layoff signals, 
 One organization's workforce metrics.
 - **Params:** `id` or `slug`.
 - **Returns:** `id`, `data_month` (month of the refresh), `period_12m` (`from`/`to`; ends four months before `data_month`), `last_year` (calendar year for talent-movement metrics), and `metrics` — an object of numbers. A metric is omitted when it can't be computed reliably; new ones may appear, ignore unknown names.
-- **Metrics:** size — `staff`, `coverage` (`staff` ÷ publicly reported employee count), `side_job_pct`, `side_gig` (`1` for freelance/gig marketplaces; left out of indexes and rankings). Over `period_12m` — `growth_12m_pct`, `hires_12m`, `departures_12m`, `attrition_12m_pct`, `layoff_ratio` (departure rate of the last 3 months ÷ its 12-month average before them; `1` normal, `2` twice as fast), `exec_departures_12m`, `joined_last_12m`, `rehires_12m`, `rehire_pct`, `promotions_12m`, `promotion_rate_pct`. Retention — `retention_6m_pct`, `retention_12m_pct`, `retention_24m_pct`. In `last_year` — `moved_in_last_year`, `moved_out_last_year`, `net_flow_last_year`. Current employees — `tenure_median_months`, `experience_median_years`, `age_median`, `age_known`, `edu_known`, `bachelor`, `master`, `doctorate`, `mba`, `stem_known`, `stem`, `ai_core_people`, `ai_any_people`, `ai_title_people`, `ai_course_people`. Read counts together with `staff` and `coverage`.
+- **Metrics:** size — `staff`, `coverage` (`staff` ÷ the company's stated employee count), `side_job_pct`, `side_gig` (`1` for freelance/gig marketplaces; left out of indexes and rankings). Over `period_12m` — `growth_12m_pct`, `hires_12m`, `departures_12m`, `attrition_12m_pct`, `layoff_ratio` (departure rate of the last 3 months ÷ its 12-month average before them; `1` normal, `2` twice as fast), `left_for_one_company_pct` (share of those leavers who went to one organization; ≥25 looks like a sale or merger), `exec_departures_12m`, `joined_last_12m`, `rehires_12m`, `rehire_pct`, `promotions_12m`, `promotion_rate_pct`. Retention — `retention_6m_pct`, `retention_12m_pct`, `retention_24m_pct`. In `last_year` — `moved_in_last_year`, `moved_out_last_year`, `net_flow_last_year`. Current employees — `tenure_median_months`, `experience_median_years`, `age_median`, `age_known`, `edu_known`, `bachelor`, `master`, `doctorate`, `mba`, `stem_known`, `stem`, `ai_core_people`, `ai_any_people`, `ai_title_people`, `ai_course_people`. Read counts together with `staff` and `coverage`.
 - **No data:** `1022`. **Unknown slug:** `1020`.
 
 ### GET /companies/headcount

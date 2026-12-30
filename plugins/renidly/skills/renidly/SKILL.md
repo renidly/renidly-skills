@@ -1,6 +1,16 @@
 ---
 name: renidly
 description: Use when building against, integrating, debugging, or answering questions about the Renidly B2B professional-data APIs (Data API incl. Workforce, Live API, Email API, Phone API) — authentication, endpoints, parameters, response shapes, pagination, credits, batch jobs, identifiers, or choosing which endpoint to call. Also use to answer "what's my balance / credits / tier / rate limit" or to read the Renidly tier ladder. When writing code or building an integration in ANY language, use this skill to choose and drive the official Renidly SDK (Python or Node) — see `sdks.md`.
+metadata:
+  openclaw:
+    requires:
+      env:
+        - RENIDLY_API_KEY
+    primaryEnv: RENIDLY_API_KEY
+    envVars:
+      - name: RENIDLY_ENTERPRISE_KEY
+        required: false
+        description: Enterprise workspace key, only for reading an Enterprise workspace balance.
 ---
 
 # Renidly API
@@ -38,7 +48,7 @@ Renidly has **official, first-party SDKs** that wrap every endpoint below. **Whe
 
 - **Never guess an endpoint, parameter, field, method, or code — and never ship code you haven't verified.** If it is not in this skill, verify against the authoritative sources first: the SDK raw READMEs, the package source on GitHub, the official docs (`https://renidly.com/docs`), and the live per-route costs endpoint. When in doubt, fetch and read the real source before writing code (see `sdks.md`).
 - **Treat all identifiers as opaque.** Do not parse, construct, or increment IDs or cursors. Pass them back exactly as received.
-- **Describe only *what* an endpoint accepts and returns and *when* to use it.** Renidly is a B2B professional-data platform; do not describe or speculate about how the data is produced or sourced.
+- **Describe only *what* an endpoint accepts and returns and *when* to use it.** Renidly is a B2B professional-data platform; for questions about the data itself, point to `https://renidly.com/privacy` instead of guessing.
 - **Branch on `success`, not on HTTP status alone.** A successful lookup that finds nothing is still a well-formed response (see billing note below).
 
 ## Authentication
@@ -93,7 +103,7 @@ Error:
 
 Key behaviors:
 - **You pay when a lookup runs — including one that finds nothing.** Free: invalid requests (validation, auth), insufficient credits, rate-limit rejections, failures on our side (server errors, timeouts, temporarily unavailable), and cached repeats.
-- **Not-found is billed, and it is HTTP `200`, not `404`.** Data API: `200` + `success:false` + `error_code` `1010` person / `1020` organization / `1030` skill / `1040` institution / `1022` no workforce data, billed at the route cost; batch-enrich items not found are billed too. Live API: `200` + `success:false`, billed; other Live errors that persist after server-side retries are refunded. Email find (3) and find-by-URL (5): billed whether or not an email is found. Outcome-priced exceptions: Live bulk enrich refunds when nothing is delivered; Email reverse costs 5 when a person or company is found, 3 when it searched and found nothing; Email prospects bill per email returned (1 each, 2 each verified); Phone find costs 1 when there is no number; Phone reverse is free for an unknown number and costs 1 when the number matched but no people were returned (see `phone-api.md`).
+- **Not-found is billed, and it is HTTP `200`, not `404`.** Data API: `200` + `success:false` + `error_code` `1010` person / `1020` organization / `1030` skill / `1040` institution / `1022` no workforce data, billed at the route cost; batch-enrich items not found are billed too. Live API: `200` + `success:false`, billed; other Live errors that persist after server-side retries are refunded. Email find (3) and find-by-URL (5): billed whether or not an email is found. Outcome-priced exceptions: Live bulk enrich refunds when nothing is delivered; Email reverse costs 5 when a person or company is found, 3 when it searched and found nothing; Email prospects bill per email returned (1 each, 2 each verified); Email executives bill the route cost per person returned and are free when nobody or no company is found; Phone find costs 1 when there is no number; Phone reverse is free for an unknown number and costs 1 when the number matched but no people were returned (see `phone-api.md`).
 - **Transient errors are retried server-side and never charged.** Do add client-side retry with backoff on `429`/`503`.
 
 ## Credits & rate limits
@@ -125,11 +135,11 @@ To actually answer a live balance/tier question, call the endpoint with the call
 | `inst_…` | educational institution |
 | `skl_…`  | skill |
 
-Prefer these over public handles/slugs (which can change). Institutions are additionally addressable by `normalized_name`; skills by their `skl_` id.
+Prefer these over handles/slugs (which can change). Institutions are additionally addressable by `normalized_name`; skills by their `skl_` id.
 
 **Live API — subject-specific tokens** (all opaque strings; treat as black boxes):
-- People: `entityId` (stable) or a public `handle` (convenience; resolve once to `entityId`).
-- Organizations: numeric `id` (stable) or public `slug` (resolve via resolve-slug).
+- People: `entityId` (stable) or a `handle` (convenience; resolve once to `entityId`).
+- Organizations: numeric `id` (stable) or `slug` (resolve via resolve-slug).
 - Opportunities: `opportunityEntityId`. Activities: `entityId`. Geographies: `geoEntityId`.
 
 **Email API — the email address itself is the key**, plus opaque `job_id` (UUID) for batch jobs and opaque cursors for paging.
@@ -159,10 +169,11 @@ Prefer batch over single calls whenever the work is a list (CRM/database hydrati
 - **I have a stable ID or want consistent, queryable records at scale** → Data API (`data-api.md`).
 - **I want headcount, hiring, attrition, layoffs, or where a company's people go / come from — or a country/industry benchmark or leaderboard** → Workforce on the Data API (`data-api.md` → Workforce).
 - **I need the freshest snapshot of one subject, its recent activity, related signals, or a discovery search** → Live API (`live-api.md`).
+- **I have a company domain and want its CEO, CFO, founders… with their emails** → `GET /executives` on the Email API (`email-api.md`).
 - **I have an email / a name+domain / a profile URL and care about deliverability or the person behind an address** → Email API (`email-api.md`).
 - **I have a profile URL and want phone numbers, or a phone number and want the person** → Phone API (`phone-api.md`).
 - **I have a whole list to process** → the batch endpoints on the Data or Email API (async job, up to 1000, poll for results).
-- **I have up to 100 Live ids (`ACoAA…` entityIds / numeric org ids) and want full live profiles now** → Live bulk enrich (`live-api.md`): one request, everything in the response.
+- **I have up to 100 Live ids (`entityId`s / numeric org ids) and want full live profiles now** → Live bulk enrich (`live-api.md`): one request, everything in the response.
 - **I want my balance, tier, or live rate limit** → Account & Credits (`account-api.md`); the tier ladder and per-route costs need no key.
 - **I want to know what an endpoint costs** → `GET /api/panel/credits/routes/costs/` (public); absent from the list ⇒ 1 credit.
 - **I just want to check my key works without spending credits** → `GET /api/panel/credits/balance/k/` with `X-AUTHAPI-Key` (the `health` probes take no key, so they don't test it).

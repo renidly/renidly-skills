@@ -11,7 +11,7 @@ Renidly ships **official, first-party SDKs** that wrap every endpoint in this sk
 
 1. **Building in Python or Node/TS/JS?** Use the official `renidly` package. Never write raw `requests`/`fetch`/`axios` calls against the API when the SDK covers it.
 2. **Building in another language (Go, Ruby, PHP, Java, …)?** There is no official SDK yet. **Warn the user**: *"Renidly has official Python and Node SDKs; if you can use one of those, it's strongly recommended for reliability and support. Otherwise I'll call the HTTP API directly."* Then — only if they confirm — implement against the raw HTTP API using the reference files in this skill (`data-api.md`, `live-api.md`, `email-api.md`, `phone-api.md`, `account-api.md`). **Never enforce** a language; just recommend.
-3. **Same data constraints as the rest of this skill.** Renidly is a B2B professional-data platform. Describe only what methods accept and return — never how the data is produced or sourced.
+3. **Same data constraints as the rest of this skill.** Renidly is a B2B professional-data platform. Describe what methods accept and return; for questions about the data itself, point to `https://renidly.com/privacy`.
 
 ## NEVER guess — verify against the real source
 
@@ -43,9 +43,9 @@ from renidly import Renidly
 
 renidly = Renidly("rnd-...")            # or Renidly() + RENIDLY_API_KEY env
 
-person  = renidly.data.people.retrieve(handle="ryanroslansky")   # -> record or None
+person  = renidly.data.people.retrieve(handle="maya-okafor")   # -> record or None
 company = renidly.data.companies.retrieve(slug="stripe")
-email   = renidly.emails.verify("sundar@google.com")
+email   = renidly.emails.verify("maya@company.com")
 print(person.headline, company.name, email.deliverable)
 ```
 
@@ -55,9 +55,9 @@ import { Renidly } from "renidly";
 
 const renidly = new Renidly("rnd-...");  // or new Renidly() + RENIDLY_API_KEY env
 
-const person  = await renidly.data.people.retrieve({ handle: "ryanroslansky" }); // -> record or null
+const person  = await renidly.data.people.retrieve({ handle: "maya-okafor" }); // -> record or null
 const company = await renidly.data.companies.retrieve({ slug: "stripe" });
-const email   = await renidly.emails.verify("sundar@google.com");
+const email   = await renidly.emails.verify("maya@company.com");
 console.log(person.headline, company.name, email.deliverable);
 ```
 
@@ -218,17 +218,17 @@ Methods: `data.people.enrich_batch|enrichBatch`, `data.companies.enrich_batch|en
 Not a job: `live.people.enrich_bulk|enrichBulk` and `live.organizations.enrich_bulk|enrichBulk` (SDK ≥ 0.5.0) take up to 100 Live ids and return the records directly — `requested`, `count`, `profiles` / `organizations` (any order; match by `entityId` / `id`), `notFound`:
 
 ```python
-b = renidly.live.people.enrich_bulk(["ACoAA…", "ACoAA…"])
+b = renidly.live.people.enrich_bulk(["entity_id_1", "entity_id_2"])
 for p in b.profiles: print(p.entityId, p.firstName)
 ```
 ```ts
-const b = await renidly.live.people.enrichBulk(["ACoAA…", "ACoAA…"]);
+const b = await renidly.live.people.enrichBulk(["entity_id_1", "entity_id_2"]);
 for (const p of b?.profiles ?? []) console.log(p.entityId, p.firstName);
 ```
 
 **Python**
 ```python
-job = renidly.data.people.enrich_batch(handles=["ryanroslansky", "williamhgates"], live=True)
+job = renidly.data.people.enrich_batch(handles=["maya-okafor", "daniel-reyes"], live=True)
 result = job.wait(on_progress=lambda n: print("resolved", n))
 print(result.status, result.resolved, "/", result.total, result.not_found)
 for row in result.results:
@@ -238,7 +238,7 @@ for row in result.results:
 
 **Node**
 ```ts
-const job = await renidly.data.people.enrichBatch({ handles: ["ryanroslansky", "williamhgates"], live: true });
+const job = await renidly.data.people.enrichBatch({ handles: ["maya-okafor", "daniel-reyes"], live: true });
 const result = await job.wait({ onProgress: (n) => console.log("resolved", n) });
 console.log(result.status, result.resolved, "/", result.total, result.notFound);
 for (const row of result.results) console.log(row.matched_input, "->", row.headline);
@@ -301,11 +301,11 @@ Every result also carries a **`.meta`** object with the HTTP + billing metadata 
 | Underlying HTTP response object | `meta.raw_http` (`httpx.Response`) | `meta.rawHttp` (fetch `Response`) |
 
 ```python
-p = renidly.data.people.retrieve(handle="ryanroslansky")
+p = renidly.data.people.retrieve(handle="maya-okafor")
 print(p.meta.credit_consumed, p.meta.remaining_balance)   # e.g. 1.0 19813.0
 ```
 ```ts
-const p = await renidly.data.people.retrieve({ handle: "ryanroslansky" });
+const p = await renidly.data.people.retrieve({ handle: "maya-okafor" });
 console.log(p.meta.creditConsumed, p.meta.remainingBalance); // e.g. 1 19813
 ```
 

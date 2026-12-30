@@ -5,8 +5,8 @@ Base: `https://renidly.com/api/v2` · Auth: `X-renidly-apikey` header · Envelop
 The Live API resolves a single B2B professional subject — a person, organization, job opportunity, or professional activity — or runs a discovery search, returning the freshest available snapshot on demand. Every endpoint is `GET`. Successful results carry `message: "Data retrieved successfully"`. **Every response is HTTP `200`** — failures come back as `success:false` with a message (no `error_code`); branch on `success`. A not-found result **is billed** (a real lookup ran). There is no `/health` route. Identifiers are opaque strings — treat them as black boxes.
 
 ## Identifiers
-- **Person:** `entityId` (stable, preferred) or a public `handle` (convenience — resolve once, then reuse the `entityId`).
-- **Organization:** numeric `id` (stable) or public `slug` (resolve via resolve-slug).
+- **Person:** `entityId` (stable, preferred) or a `handle` (convenience — resolve once, then reuse the `entityId`).
+- **Organization:** numeric `id` (stable) or `slug` (resolve via resolve-slug).
 - **Opportunity:** `opportunityEntityId`. **Activity:** `entityId`. **Geography:** `geoEntityId`.
 - Resolve handle/slug → id **once**, cache the id, reuse it for all subsequent calls.
 
@@ -16,11 +16,11 @@ The Live API resolves a single B2B professional subject — a person, organizati
 |---|---|---|
 | Person | `GET /person/enrich` | Full profile for one professional |
 | Person | `GET /person/enrich-bulk` | Full profiles for up to 100 professionals |
-| Person | `GET /person/resolve-handle` | Public handle → stable `entityId` |
+| Person | `GET /person/resolve-handle` | Handle → stable `entityId` |
 | Person | `GET /person/employment-history` | Complete work history |
-| Person | `GET /person/endorsements` | Recommendations received and given |
+| Person | `GET /person/endorsements` | Written references, received and given |
 | Person | `GET /person/lookalikes` | Similar professional profiles |
-| Person | `GET /person/interests` | Entities the person follows |
+| Person | `GET /person/interests` | Companies, topics and people someone cares about |
 | Activity | `GET /activity/feed` | A person's recent posts / activity stream |
 | Activity | `GET /activity/details` | Full content + comments of one post |
 | Activity | `GET /activity/reactions` | People who reacted to a post |
@@ -36,7 +36,7 @@ The Live API resolves a single B2B professional subject — a person, organizati
 | Organization | `GET /organization/headcount` | Employee-count distribution |
 | Organization | `GET /organization/similar` | Similar companies / peers |
 | Organization | `GET /organization/affiliated` | Affiliated / subsidiary pages |
-| Organization | `GET /organization/resolve-slug` | Public slug → numeric `id` |
+| Organization | `GET /organization/resolve-slug` | Slug → numeric `id` |
 | Organization | `GET /organization/activities` | A company's recent posts |
 | Organization | `GET /organization/opportunities` | Open postings by organization(s) |
 | Discover | `GET /discover/people` | Search professionals by keyword + filters |
@@ -46,13 +46,13 @@ The Live API resolves a single B2B professional subject — a person, organizati
 ---
 
 ## Person
-- **`GET /person/enrich`** — `entityId` **or** `handle` (at least one; `entityId` wins if both). Returns full profile: names, headline, follower/connection counts, flags (`isTopVoice`, `premium`, `influencer`, `openToWork`, `isHiring`), industry, images, and a structured `location`.
+- **`GET /person/enrich`** — `entityId` **or** `handle` (at least one; `entityId` wins if both). Returns full profile: names, headline, audience size, flags (`isTopVoice`, `premium`, `influencer`, `openToWork`, `isHiring`), industry, images, and a structured `location`.
 - **`GET /person/enrich-bulk`** — `entityIds` (required, comma-separated, max 100). Returns `requested` (unique ids), `count`, `profiles` (same shape as `/person/enrich`, in any order — match by `entityId`) and `notFound`. Duplicates are collapsed. Billed per unique id, found or not; one malformed id rejects the whole batch, free; when nothing is delivered the whole charge is refunded.
 - **`GET /person/resolve-handle`** — `handle` (required). Returns the stable `entityId`. One-time resolution; reuse the id.
 - **`GET /person/employment-history`** — `entityId` (required). Returns full work history: organization name/id/url/logo, title, description, location, parsed start/end, skills, and parallel-position groupings.
-- **`GET /person/endorsements`** — `entityId` (required). Recommendations `received[]` and `given[]` with totals (`total`, `totalReceived`, `totalGiven`), each with author details and text. Use for trust signals / warm-intro paths.
+- **`GET /person/endorsements`** — `entityId` (required). Written references `received[]` and `given[]` with totals (`total`, `totalReceived`, `totalGiven`), each with author details and text. Use for trust signals / warm-intro paths.
 - **`GET /person/lookalikes`** — `entityId` (required). Similar profiles — expand a shortlist from one ideal example.
-- **`GET /person/interests`** — `entityId` (required). Entities the person follows (companies, groups, people, newsletters) with type + link. Use for personalization and audience insight.
+- **`GET /person/interests`** — `entityId` (required). What the person is interested in (companies, groups, people, newsletters) with type + link. Use for personalization and audience insight.
 
 ## Activity
 - **`GET /activity/feed`** — `entityId` (required, person). `cursor` (opaque, preferred) or `start` (offset). Returns `activities[]` (id, url, text, author, timestamps, engagement counts, media, repost content) + `nextCursor`.
@@ -69,12 +69,12 @@ The Live API resolves a single B2B professional subject — a person, organizati
 - **`GET /opportunity/by-person`** — `personEntityId` (required). `count` (1–25, default 10), `start`. Postings created by that person (e.g. a recruiter/founder's open roles).
 
 ## Organization
-- **`GET /organization/enrich`** — `id` (required, numeric). Full company profile: identifiers, tagline/description, type, images, staff count + range, HQ + all locations, industries, specialties, website, founded, follower count, funding data when available, plus related/affiliated/parent pages.
+- **`GET /organization/enrich`** — `id` (required, numeric). Full company profile: identifiers, tagline/description, type, images, staff count + range, HQ + all locations, industries, specialties, website, founded, audience size, funding data when available, plus related/affiliated/parent pages.
 - **`GET /organization/enrich-bulk`** — `ids` (required, comma-separated numeric ids, max 100). Returns `requested`, `count`, `organizations` (same shape as `/organization/enrich`, in any order — match by `id`) and `notFound`. Duplicates are collapsed. Each unique id costs the same as one `/organization/enrich`, found or not; one malformed id rejects the whole batch, free; when nothing is delivered the whole charge is refunded.
 - **`GET /organization/headcount`** — `id` (required). Employee-count total + distribution buckets (by department, seniority, location …). Use for sizing and structure signals.
-- **`GET /organization/similar`** — `id` (required). Similar companies / peers (id, name, industry, followers, url) + count.
+- **`GET /organization/similar`** — `id` (required). Similar companies / peers (id, name, industry, url) + count.
 - **`GET /organization/affiliated`** — `id` (required). Affiliated/subsidiary/showcase pages + count. Maps the corporate family.
-- **`GET /organization/resolve-slug`** — `slug` (required). Public slug → numeric `id`. One-time resolution; reuse the id.
+- **`GET /organization/resolve-slug`** — `slug` (required). Slug → numeric `id`. One-time resolution; reuse the id.
 - **`GET /organization/activities`** — `id` (required). `start` (offset). A company's recent posts (same shape as activity feed).
 - **`GET /organization/opportunities`** — `organizationEntityIds` (required, comma-separated org ids). `start` (offset; page size fixed at 50). Open postings across those organizations + `total`, `hasMore`. Monitor hiring across target accounts.
 

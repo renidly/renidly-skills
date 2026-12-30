@@ -14,7 +14,7 @@ The Phone API returns a professional's phone numbers from their profile URL, and
 ---
 
 ## GET /find
-- **Params:** `url` (required) — a profile URL `https://www.linkedin.com/in/<username>` or the bare `<username>`. Anything else → `400` (`VALIDATION_ERROR`).
+- **Params:** `url` (required) — a profile URL (`…/in/<username>`) or the bare `<username>`. Anything else → `400` (`VALIDATION_ERROR`).
 - **Returns:** `found` (bool), `person` (the profile, or `null` when not found — `full_name`, `first_name`, `last_name`, `headline`, `summary`, `title`, `linkedin_url`, `profile_picture`, `location`, `industry`, `follower_count`, `is_premium`, `is_open_to_work`, `experience[]`, `education[]`), and `phones[]` (empty when not found).
 - **Each phone:** `phone` (E.164, e.g. `+16502530000`), `type` (`mobile` | `personal` | `direct`), `line_type` (`mobile`, `fixed_line`, `fixed_line_or_mobile`, `voip`, `personal_number`, or empty), `country` (ISO alpha-2), `is_shared` (true = also listed for several other people, e.g. a company switchboard).
 - **Order:** personal lines before shared ones, mobiles first.

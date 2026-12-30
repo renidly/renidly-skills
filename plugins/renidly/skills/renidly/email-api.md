@@ -2,7 +2,7 @@
 
 Base: `https://renidly.com/api/emails/v1` · Auth: `X-renidly-apikey` header · Envelope, errors, credits: see `SKILL.md`.
 
-The Email API verifies deliverability, discovers work emails, reverse-resolves the person and company behind a business email, and lists known contacts for a company domain. It includes async batch jobs for verify and find. Repeat calls with identical inputs are served from cache (free). Persons/addresses can opt out; opted-out lookups return `403` and are not charged.
+The Email API verifies deliverability, discovers work emails, reverse-resolves the person and company behind a business email, lists known contacts for a company domain, and finds who holds the top roles at a company with their emails. It includes async batch jobs for verify and find. Repeat calls with identical inputs are served from cache (free). Persons/addresses can opt out; opted-out lookups return `403` and are not charged.
 
 ## Endpoint index
 
@@ -14,6 +14,7 @@ The Email API verifies deliverability, discovers work emails, reverse-resolves t
 | `GET /find/linkedin` | Find a work email from a professional profile URL |
 | `GET /reverse` | Resolve the person + company behind a business email |
 | `GET /prospects` | Page known emails for a company domain |
+| `GET /executives` | Find a company's CEO, CFO, founders… and their work emails |
 | `POST /verify/batch` | Submit a bulk verify job (≤1000) |
 | `GET /verify/batch` | Track a bulk verify job |
 | `POST /find/batch` | Submit a bulk find job (≤1000) |
@@ -36,7 +37,7 @@ Discover a person's work email from their name and company domain.
 
 ## GET /find/linkedin
 Identify a person and their current company from a professional profile URL, then find their work email at that company.
-- **Params:** `url` (required — a professional profile URL or its bare public slug).
+- **Params:** `url` (required — a professional profile URL or its bare slug).
 - **Returns:** `email`, `found`, `catch_all`, `confidence`, plus resolved `first_name`, `last_name`, `domain`, `company`, and the normalized `linkedin_url`. `domain` is empty (and `found` false) when the company has no website on file.
 - **Billed** per lookup (found or not). Cached.
 
@@ -48,9 +49,16 @@ Resolve the person and company behind a **business** email address.
 
 ## GET /prospects
 Page emails already known for a company domain.
-- **Params:** `domain` (required, bare hostname). `kind` (required — `full` = all known emails | `verified_only` = deliverable only). `cursor` (opaque; omit for first page, pass `next_cursor` next).
+- **Params:** `domain` (required, bare hostname of a company; public mailbox providers such as `gmail.com` → `422`, not charged). `kind` (required — `full` = all known emails | `verified_only` = deliverable only). `cursor` (opaque; omit for first page, pass `next_cursor` next).
 - **Returns:** `domain`, `kind`, `count` (≤20), `next_cursor` (empty on last page), `prospects[]` (`email`, `first_name`, `last_name`).
 - **Billing:** per email returned — 1 credit each for `full`, 2 credits each for `verified_only`; an empty page is free. Fails closed (`402`) if the balance can't cover the page. Cached per page.
+
+## GET /executives
+Find the people who hold the top roles at a company today, each with a confirmed work email when there is one. No names needed.
+- **Params:** `domain` (required, the company's domain or website; public mailbox providers such as `gmail.com` → `422`, not charged). `roles` (required, 1–5, comma-separated): `ceo`, `founder`, `president`, `chairman`, `owner`, `coo`, `cfo`, `cto`, `cio`, `ciso`, `cmo`, `cro` (revenue), `cco` (commercial), `cbo` (business), `cpo` (product), `cso` (strategy), `cdo` (data), `caio` (AI), `chro` (people/HR), `clo` (legal). An unknown role or more than 5 → `400`, nothing searched or charged.
+- **Returns:** `domain`, `company` (`id`, `name`, `website`, `logo`, `industry`, `staff_count`, `founded`, `location`), `executives[]` (`roles[]`, `id`, `first_name`, `last_name`, `title`, `confidence` (`high` | `low`: how sure we are they hold the role), `linkedin_url` (only when recent), `profile_picture`, `location`, `email` (or null), `email_status` (`deliverable` | `not_found` | `unknown` = the check didn't finish, try later)), `not_found[]` (roles nobody was found for). Up to 4 people for `founder`, 1 for every other role; one person with two roles appears once.
+- **Billing:** route cost per person returned, with or without an email; free when nobody is found. An unknown company returns `200` + `success:false` + `error_code` `NOT_FOUND`, free. `402` if the balance can't cover everyone found. Cached.
+- **Slow when mailboxes must be checked** (up to about a minute): use a client timeout of 90 s. Not in the SDKs yet: call it over HTTP.
 
 ---
 
